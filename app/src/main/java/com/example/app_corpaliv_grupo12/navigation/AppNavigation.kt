@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -16,8 +15,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.app_corpaliv_grupo12.data.DonacionDatabase
-import com.example.app_corpaliv_grupo12.data.DonacionRepository
+import com.example.app_corpaliv_grupo12.AlbaApplication
 import com.example.app_corpaliv_grupo12.ui.screens.*
 import com.example.app_corpaliv_grupo12.viewmodel.DonacionViewModel
 import com.example.app_corpaliv_grupo12.viewmodel.DonacionViewModelFactory
@@ -26,10 +24,15 @@ import com.example.app_corpaliv_grupo12.model.UserRole
 
 @Composable
 fun AppNavigation(temaViewModel: TemaViewModel) {
-    val context = LocalContext.current.applicationContext
-    val database = remember { DonacionDatabase.get(context) }
-    val repository = remember { DonacionRepository(database.donacionDao(), database.contactoDonadorDao()) }
-    val donacionViewModel: DonacionViewModel = viewModel(factory = DonacionViewModelFactory(repository))
+    val application = LocalContext.current.applicationContext as AlbaApplication
+    val dependencies = application.container
+    val donacionViewModel: DonacionViewModel = viewModel(
+        factory = DonacionViewModelFactory(
+            dependencies.donacionRepository,
+            dependencies.contactoRepository,
+            dependencies.registrarContacto
+        )
+    )
     val state by donacionViewModel.uiState.collectAsState()
     val navController = rememberNavController()
 

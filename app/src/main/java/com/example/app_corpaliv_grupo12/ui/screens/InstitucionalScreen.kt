@@ -19,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -31,6 +33,7 @@ import com.example.app_corpaliv_grupo12.viewmodel.InstitucionalViewModel
 
 @Composable
 fun InstitucionalContent(vm: InstitucionalViewModel = viewModel()) {
+    val feriado by vm.proximoFeriado.collectAsState()
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -51,6 +54,14 @@ fun InstitucionalContent(vm: InstitucionalViewModel = viewModel()) {
 
         PurposeCard("Nuestra misión", vm.mision, "🎯")
         PurposeCard("Nuestra visión", vm.vision, "🌎")
+
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+            Column(Modifier.padding(18.dp)) {
+                Text("Próximo feriado en Chile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(feriado?.let { "${it.nombre} · ${it.fecha}" } ?: "Consultando calendario público…", style = MaterialTheme.typography.bodyMedium)
+                Text("Información consultada desde una API pública de feriados.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
 
         Text("Cómo trabajamos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         vm.programas.forEach { programa ->

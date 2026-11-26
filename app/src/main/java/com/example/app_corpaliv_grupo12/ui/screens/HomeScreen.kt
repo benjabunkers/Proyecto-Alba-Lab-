@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.example.app_corpaliv_grupo12.R
 import com.example.app_corpaliv_grupo12.model.sampleCampaigns
 import com.example.app_corpaliv_grupo12.ui.components.CampaignCard
-import com.example.app_corpaliv_grupo12.viewmodel.ContactErrors
+import com.example.app_corpaliv_grupo12.domain.ContactErrors
 import com.example.app_corpaliv_grupo12.viewmodel.DonacionUiState
 
 @Composable
@@ -118,9 +119,9 @@ fun StoriesScreen() {
 
 @Composable
 fun ContactScreen(errors: ContactErrors, onSubmit: (String, String, String) -> Boolean, onChange: () -> Unit) {
-    var nombre by remember { mutableStateOf("") }
-    var correo by remember { mutableStateOf("") }
-    var telefono by remember { mutableStateOf("") }
+    var nombre by rememberSaveable { mutableStateOf("") }
+    var correo by rememberSaveable { mutableStateOf("") }
+    var telefono by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Contáctanos", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Déjanos tus datos y nuestro equipo se pondrá en contacto contigo para contarte cómo colaborar.", color = MaterialTheme.colorScheme.onSurfaceVariant)

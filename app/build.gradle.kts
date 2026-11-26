@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -17,7 +19,31 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    buildTypes { release { isMinifyEnabled = false } }
+    signingConfigs {
+        create("release") {
+            val localProperties = Properties().apply {
+                val propertiesFile = rootProject.file("local.properties")
+                if (propertiesFile.exists()) propertiesFile.inputStream().use { load(it) }
+            }
+            fun signingValue(key: String): String? = providers.gradleProperty(key).orNull
+                ?: System.getenv(key)
+                ?: localProperties.getProperty(key)
+
+            val storeFilePath = signingValue("ALBA_STORE_FILE")
+            if (!storeFilePath.isNullOrBlank()) {
+                storeFile = rootProject.file(storeFilePath)
+                storePassword = signingValue("ALBA_STORE_PASSWORD")
+                keyAlias = signingValue("ALBA_KEY_ALIAS")
+                keyPassword = signingValue("ALBA_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            if (signingConfigs.getByName("release").storeFile != null) signingConfig = signingConfigs.getByName("release")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

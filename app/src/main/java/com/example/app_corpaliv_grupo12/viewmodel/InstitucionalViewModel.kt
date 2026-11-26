@@ -1,9 +1,20 @@
 package com.example.app_corpaliv_grupo12.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.app_corpaliv_grupo12.data.Feriado
+import com.example.app_corpaliv_grupo12.data.FeriadosRepository
 import com.example.app_corpaliv_grupo12.model.Programa
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class InstitucionalViewModel : ViewModel() {
+    private val _proximoFeriado = MutableStateFlow<Feriado?>(null)
+    val proximoFeriado = _proximoFeriado.asStateFlow()
+
+    init { viewModelScope.launch { _proximoFeriado.value = FeriadosRepository().proximoFeriado() } }
+
     val nombreOrganizacion = "CORPALIV / Alba Lab"
 
     val descripcionGeneral =

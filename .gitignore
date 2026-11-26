@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+/signing/
+/.kotlin/
+/backend/target/
+/backend/.idea/

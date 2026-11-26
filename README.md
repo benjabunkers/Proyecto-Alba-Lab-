@@ -1,76 +1,110 @@
 # CORPALIV | Alba Lab
 
-Aplicación Android para presentar los programas de la fundación y facilitar el contacto con personas interesadas. También incluye herramientas locales de seguimiento para el equipo de trabajadores.
+Aplicación Android de apoyo a la difusión institucional de CORPALIV y al registro y seguimiento de personas interesadas en colaborar. Proyecto académico: no procesa pagos ni reemplaza los canales oficiales de la fundación.
 
-## Funcionalidades
+## Contexto y alineación EFT
 
-- Inicio con el logo y una presentación de la fundación.
-- Sección **Sobre nosotros** con descripción, misión, visión y forma de trabajo.
-- Programas/campañas con botón **Participar**, que lleva al formulario de contacto.
-- Historias de impacto simuladas, identificadas como perfiles ficticios.
-- Formulario de contacto con validación de nombre, correo y teléfono.
-- Acceso de trabajador con dashboard y directorio de contactos.
-- Seguimiento de contactos: estado, observaciones y llamada telefónica.
-- Selección de foto para cada contacto desde el selector de fotos del dispositivo.
-- Preferencia de apariencia clara, oscura o según el sistema.
+El proyecto aborda la difusión y vinculación con una organización que acompaña a personas con discapacidad múltiple y sus familias. Sus flujos informativos se relacionan con los principios descritos por la fundación: apoyos integrales a lo largo de la vida, autonomía, participación y comunidades sin barreras. La aplicación permite conocer programas, consultar información institucional y registrar interés para seguimiento del equipo.
 
-## Tecnologías
+La pauta o documento oficial del EFT no estaba disponible en los archivos revisados. Por eso esta sección registra el contexto del proyecto, pero la validación criterio por criterio debe completarse contra la pauta oficial del curso antes de la entrega.
 
-- Kotlin
-- Jetpack Compose y Material 3
-- Navigation Compose
-- Arquitectura MVVM
-- Room para persistencia local
-- Gradle con catálogo de versiones (`gradle/libs.versions.toml`)
+## Arquitectura
+
+- **Android:** Kotlin, Jetpack Compose, Material 3, Navigation Compose y MVVM con `StateFlow`.
+- **Persistencia local:** Room conserva contactos y donaciones en el dispositivo.
+- **Microservicio propio:** Spring Boot expone una API REST de contactos en `backend/`.
+- **API externa:** Nager.Date devuelve los feriados públicos de Chile; la pantalla institucional muestra el próximo feriado.
+
+El formulario guarda primero el contacto en Room y luego intenta enviarlo al backend. Si el servidor no está disponible, el dato permanece local y la interfaz informa que no se sincronizó.
 
 ## Requisitos
 
-- Android Studio compatible con Android Gradle Plugin 9.4.1.
-- JDK 17.
-- Android SDK con plataforma 37 instalada.
-- Emulador o dispositivo Android con API 24 o superior.
+- Android Studio, JDK 17 y Android SDK con la plataforma 37.
+- Java 17 y Maven 3.9+ para el backend.
+- Emulador o dispositivo Android API 24+.
 
-## Abrir y ejecutar
+## Ejecutar Android
 
-1. Abre Android Studio y selecciona **Open**.
-2. Elige la carpeta raíz del proyecto (la que contiene `settings.gradle.kts`).
-3. Espera a que termine la sincronización de Gradle.
-4. Selecciona un emulador o conecta un dispositivo y ejecuta la configuración `app`.
-
-También puedes generar un APK de depuración desde la raíz:
+Desde la raíz:
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
 ```
 
-El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
+El APK de depuración queda en `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Uso del acceso de trabajador
+## Ejecutar el microservicio
 
-La pantalla de acceso está configurada como demostración local: acepta cualquier correo con formato válido y una contraseña de seis caracteres o más. No verifica credenciales contra un servidor y no debe considerarse autenticación de producción.
-
-## Datos y fotos
-
-Los contactos, sus estados, observaciones y referencias a fotos se guardan en la base Room del dispositivo. La foto se selecciona desde el selector nativo de Android y se asocia al contacto desde el directorio de donadores. Esta versión no sincroniza esos datos entre dispositivos ni con un servidor.
-
-La base de datos incluye una migración para añadir el campo de foto a instalaciones existentes.
-
-## Estructura principal
-
-```text
-app/src/main/java/com/example/app_corpaliv_grupo12/
-├── data/         # Room, DAO y repositorio
-├── model/        # Entidades y modelos de dominio
-├── navigation/   # Rutas y navegación de la aplicación
-├── ui/
-│   ├── components/
-│   ├── screens/  # Pantallas Compose
-│   └── theme/    # Tema y estilos
-└── viewmodel/    # Estado y lógica de presentación
+```powershell
+cd backend
+mvn spring-boot:run
 ```
 
-## Fundación
+Por defecto escucha en `http://localhost:8081`. En el emulador Android, la aplicación utiliza `http://10.0.2.2:8081/api`. La configuración de seguridad de red permite HTTP solo hacia ese host de emulador; el resto del tráfico debe usar HTTPS. Para un dispositivo físico, configura `apiBaseUrl` en `DonacionRepository` con la dirección LAN del equipo y permite ese host en `app/src/main/res/xml/network_security_config.xml`. Para producción, usa un host HTTPS y desactiva la excepción de HTTP del emulador.
 
-**Misión:** Acompañar el desarrollo de niños, niñas, jóvenes y adultos con discapacidad múltiple a lo largo de toda su vida, a través de un modelo integral que respete sus necesidades y diferencias.
+### Endpoints
 
-**Visión:** Crear y tener un país sin barreras para la discapacidad múltiple.
+| Método | Ruta | Uso |
+|---|---|---|
+| `POST` | `/api/contactos` | Registra un contacto; responde `201` y el registro creado. |
+| `GET` | `/api/contactos` | Lista los contactos recibidos en la ejecución actual del servicio. |
+| `GET` | `/api/contactos/{id}` | Consulta un contacto por ID; responde `404` si no existe. |
+
+Ejemplo de solicitud:
+
+```json
+{"id":"demo-1","nombre":"Ana Pérez","correo":"ana@example.cl","telefono":"+56912345678"}
+```
+
+El almacenamiento del backend es en memoria y se reinicia cuando el proceso se detiene; úsalo como demostración académica. Antes de producción, agregar persistencia (por ejemplo PostgreSQL), autenticación y autorización, HTTPS y políticas de privacidad y retención para datos personales.
+
+## API externa
+
+La aplicación consulta `https://date.nager.at/api/v3/PublicHolidays/{año}/CL`. Si la API falla o no hay conexión, la sección mantiene su contenido institucional y omite el dato del feriado.
+
+## Pruebas
+
+Pruebas unitarias Android:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest
+```
+
+Pruebas del microservicio:
+
+```powershell
+cd backend
+mvn test
+```
+
+Las pruebas Android cubren validación de nombre, correo y teléfono. Las pruebas del backend verifican creación, listado y rechazo de correo inválido.
+
+## APK firmado de release
+
+No guardes la clave ni sus contraseñas en Git. Crea un keystore local y configura estas propiedades en `local.properties` (archivo ignorado por Git) o como variables de entorno:
+
+```properties
+ALBA_STORE_FILE=C:/ruta/segura/alba-release.jks
+ALBA_STORE_PASSWORD=tu-clave-del-keystore
+ALBA_KEY_ALIAS=alba
+ALBA_KEY_PASSWORD=tu-clave-de-firma
+```
+
+Con los cuatro valores configurados, genera el APK:
+
+```powershell
+.\gradlew.bat :app:assembleRelease
+```
+
+Salida: `app/build/outputs/apk/release/app-release.apk`. Conserva una copia segura del keystore y sus contraseñas: se requieren para publicar futuras actualizaciones con la misma identidad. Si se ejecuta `assembleRelease` sin configuración de firma, Gradle genera un APK release sin firmar.
+
+## Acceso y datos de demostración
+
+El inicio de sesión de trabajador continúa siendo local y acepta cualquier correo válido con una contraseña de seis caracteres o más. No es autenticación real; no usar con cuentas o datos sensibles hasta conectarlo a un flujo autenticado del backend.
+
+## Estructura
+
+```text
+app/       Aplicación Android
+backend/   Microservicio Spring Boot de contactos
+```

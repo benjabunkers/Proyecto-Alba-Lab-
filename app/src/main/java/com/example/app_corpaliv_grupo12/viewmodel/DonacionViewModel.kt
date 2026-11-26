@@ -3,7 +3,10 @@ package com.example.app_corpaliv_grupo12.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.app_corpaliv_grupo12.data.ContactoRepository
 import com.example.app_corpaliv_grupo12.data.DonacionRepository
+import com.example.app_corpaliv_grupo12.domain.ContactErrors
+import com.example.app_corpaliv_grupo12.domain.RegistrarContactoUseCase
 import com.example.app_corpaliv_grupo12.model.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,8 +14,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-data class ContactErrors(val nombre: String? = null, val correo: String? = null, val telefono: String? = null)
 
 data class DonacionUiState(
     val role: UserRole? = null,
@@ -25,15 +26,19 @@ data class DonacionUiState(
     val mensaje: String? = null
 )
 
-class DonacionViewModel(private val repository: DonacionRepository) : ViewModel() {
+class DonacionViewModel(
+    private val donacionRepository: DonacionRepository,
+    private val contactoRepository: ContactoRepository,
+    private val registrarContacto: RegistrarContactoUseCase
+) : ViewModel() {
     private val _uiState = MutableStateFlow(DonacionUiState())
     val uiState = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            repository.limpiarContactosDemo()
-            launch { repository.donaciones.collect { _uiState.value = _uiState.value.copy(donaciones = it) } }
-            launch { repository.contactos.collect { _uiState.value = _uiState.value.copy(contactos = it) } }
+            contactoRepository.limpiarContactosDemo()
+            launch { donacionRepository.donaciones.collect { _uiState.value = _uiState.value.copy(donaciones = it) } }
+            launch { contactoRepository.contactos.collect { _uiState.value = _uiState.value.copy(contactos = it) } }
         }
     }
 
@@ -54,22 +59,15 @@ class DonacionViewModel(private val repository: DonacionRepository) : ViewModel(
     fun seleccionarCampana(campana: Campaign) { _uiState.value = _uiState.value.copy(campana = campana) }
 
     fun registrarContacto(nombreRaw: String, correoRaw: String, telefonoRaw: String): Boolean {
-        val nombre = nombreRaw.trim().replace(Regex("\\s+"), " ")
-        val correo = correoRaw.trim()
-        val telefono = telefonoRaw.trim()
-        val errores = ContactErrors(
-            nombre = if (!nombre.matches(Regex("^[\\p{L}][\\p{L} .'-]{1,59}$"))) "Ingresa tu nombre completo" else null,
-            correo = if (!correo.matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))) "Ingresa un correo válido" else null,
-            telefono = if (!telefono.matches(Regex("^\\+?[0-9][0-9 ()-]{6,18}$")) || telefono.count(Char::isDigit) !in 8..15) "Ingresa un teléfono válido" else null
-        )
+        val errores = registrarContacto.validar(nombreRaw, correoRaw, telefonoRaw)
         if (errores.nombre != null || errores.correo != null || errores.telefono != null) {
             _uiState.value = _uiState.value.copy(contactErrors = errores, mensaje = null)
             return false
         }
         _uiState.value = _uiState.value.copy(contactErrors = ContactErrors())
         viewModelScope.launch {
-            repository.registrarContacto(nombre, correo, telefono)
-            avisar("Gracias, tus datos se enviaron a nuestro equipo")
+            val synced = registrarContacto.registrar(nombreRaw, correoRaw, telefonoRaw)
+            avisar(if (synced) "Solicitud enviada al equipo" else "Guardado en este dispositivo; no se pudo conectar al servidor")
         }
         return true
     }
@@ -82,14 +80,14 @@ class DonacionViewModel(private val repository: DonacionRepository) : ViewModel(
         val campana = _uiState.value.campana
         val fecha = SimpleDateFormat("dd/MM/yyyy", Locale("es", "CL")).format(Date())
         viewModelScope.launch {
-            repository.donar(Donacion(campanaId = campana.id, campanaNombre = campana.title, monto = monto, fecha = fecha))
+            donacionRepository.registrar(Donacion(campanaId = campana.id, campanaNombre = campana.title, monto = monto, fecha = fecha))
             avisar("¡Gracias por tu aporte!")
         }
     }
 
     fun actualizarContacto(contacto: ContactoDonador, estado: ContactStatus, observacion: String) {
         viewModelScope.launch {
-            repository.guardarContacto(contacto.copy(estado = estado.name, observacion = observacion.trim()))
+            contactoRepository.actualizar(contacto.copy(estado = estado.name, observacion = observacion.trim()))
             avisar("Seguimiento actualizado")
         }
     }
@@ -98,9 +96,14 @@ class DonacionViewModel(private val repository: DonacionRepository) : ViewModel(
     private fun avisar(mensaje: String) { _uiState.value = _uiState.value.copy(mensaje = mensaje) }
 }
 
-class DonacionViewModelFactory(private val repository: DonacionRepository) : ViewModelProvider.Factory {
+class DonacionViewModelFactory(
+    private val donacionRepository: DonacionRepository,
+    private val contactoRepository: ContactoRepository,
+    private val registrarContacto: RegistrarContactoUseCase
+) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T = DonacionViewModel(repository) as T
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        DonacionViewModel(donacionRepository, contactoRepository, registrarContacto) as T
 }
 
 
