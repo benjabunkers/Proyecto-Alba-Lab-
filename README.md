@@ -1,110 +1,89 @@
-# CORPALIV | Alba Lab
+# Proyecto Alba Lab (`app_corpaliv_grupo12`)
 
-Aplicación Android de apoyo a la difusión institucional de CORPALIV y al registro y seguimiento de personas interesadas en colaborar. Proyecto académico: no procesa pagos ni reemplaza los canales oficiales de la fundación.
+Aplicación móvil Android desarrollada en **Kotlin** y **Jetpack Compose** con persistencia local mediante **Room** y sincronización REST hacia un microservicio en **Spring Boot 3.4.4** respaldado por una base de datos en memoria **H2**.
 
-## Contexto y alineación EFT
+---
 
-El proyecto aborda la difusión y vinculación con una organización que acompaña a personas con discapacidad múltiple y sus familias. Sus flujos informativos se relacionan con los principios descritos por la fundación: apoyos integrales a lo largo de la vida, autonomía, participación y comunidades sin barreras. La aplicación permite conocer programas, consultar información institucional y registrar interés para seguimiento del equipo.
+## Arquitectura del Proyecto
 
-La pauta o documento oficial del EFT no estaba disponible en los archivos revisados. Por eso esta sección registra el contexto del proyecto, pero la validación criterio por criterio debe completarse contra la pauta oficial del curso antes de la entrega.
+* **App Android (`app/`):** Arquitectura modularizada con almacenamiento local *offline-first* (Room) y cliente HTTP (**Retrofit / OkHttp**) configurado para apuntar a `http://localhost:8081/` tanto en compilaciones `debug` como en `release`.
+* **Microservicio Backend (`backend/`):** API REST construida con Spring Boot 3.4.4 y Spring Data JPA que expone el recurso `/api/contactos` en el puerto `8081`.
+* **Persistencia:** Base de datos H2 en memoria (`donacionesdb`) con consola web habilitada para inspección en tiempo real.
 
-## Arquitectura
+---
 
-- **Android:** Kotlin, Jetpack Compose, Material 3, Navigation Compose y MVVM con `StateFlow`.
-- **Persistencia local:** Room conserva contactos y donaciones en el dispositivo.
-- **Microservicio propio:** Spring Boot expone una API REST de contactos en `backend/`.
-- **API externa:** Nager.Date devuelve los feriados públicos de Chile; la pantalla institucional muestra el próximo feriado.
+## Requisitos Previos
 
-El formulario guarda primero el contacto en Room y luego intenta enviarlo al backend. Si el servidor no está disponible, el dato permanece local y la interfaz informa que no se sincronizó.
+* **Java JDK 17** o superior y **Apache Maven**.
+* **Android Studio** con Android SDK (`platform-tools` / `adb`).
+* Emulador Android o dispositivo físico conectado por USB con **Depuración USB** habilitada.
 
-## Requisitos
+---
 
-- Android Studio, JDK 17 y Android SDK con la plataforma 37.
-- Java 17 y Maven 3.9+ para el backend.
-- Emulador o dispositivo Android API 24+.
+## 1. Ejecución del Backend (Spring Boot)
 
-## Ejecutar Android
+1. Abre una terminal en la carpeta `backend/` e inicia el servidor:
+   ```bash
+   mvn spring-boot:run
+   ```
+2. Confirma que el servicio esté escuchando en `http://localhost:8081` probando el endpoint:
+   ```bash
+   curl http://localhost:8081/api/contactos
+   ```
 
-Desde la raíz:
+---
 
-```powershell
-.\gradlew.bat :app:assembleDebug
+## 2. Configuración del Túnel ADB (`debug` y `release`)
+
+Tanto la variante **`debug`** como el APK firmado **`release`** consumen la URL base `http://localhost:8081/`. Debido a que `localhost` dentro de Android apunta al propio emulador o teléfono, **es obligatorio habilitar el túnel `adb reverse` antes de utilizar la aplicación**:
+
+* **En PowerShell (Windows):**
+  ```powershell
+  & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:8081 tcp:8081
+  ```
+* **En Bash / Terminal (si `adb` está en el `PATH`):**
+  ```bash
+  adb reverse tcp:8081 tcp:8081
+  ```
+
+Para verificar que el túnel quedó activo:
+```bash
+adb reverse --list
 ```
+Debe aparecer la regla `tcp:8081 tcp:8081`. *(Si reinicias el emulador o desconectas el dispositivo USB, vuelve a ejecutar el comando).*
 
-El APK de depuración queda en `app/build/outputs/apk/debug/app-debug.apk`.
+---
 
-## Ejecutar el microservicio
+## 3. Pruebas, Compilación e Instalación del APK `release`
 
-```powershell
-cd backend
-mvn spring-boot:run
-```
+1. **Ejecutar pruebas unitarias (JUnit / MockK):**
+   ```powershell
+   .\gradlew test
+   ```
+2. **Generar el APK `release` firmado:**
+   ```powershell
+   .\gradlew assembleRelease
+   ```
+   El artefacto generado se ubica en `app/build/outputs/apk/release/app-release.apk`. *(El archivo de firma `alba-release.jks` y `local.properties` están excluidos del repositorio mediante `.gitignore` por seguridad).*
+3. **Instalar el APK en el emulador o dispositivo:**
+   ```powershell
+   adb install -r app/build/outputs/apk/release/app-release.apk
+   ```
 
-Por defecto escucha en `http://localhost:8081`. En el emulador Android, la aplicación utiliza `http://10.0.2.2:8081/api`. La configuración de seguridad de red permite HTTP solo hacia ese host de emulador; el resto del tráfico debe usar HTTPS. Para un dispositivo físico, configura `apiBaseUrl` en `DonacionRepository` con la dirección LAN del equipo y permite ese host en `app/src/main/res/xml/network_security_config.xml`. Para producción, usa un host HTTPS y desactiva la excepción de HTTP del emulador.
+---
 
-### Endpoints
+## 4. Verificación de Datos en H2 Console
 
-| Método | Ruta | Uso |
-|---|---|---|
-| `POST` | `/api/contactos` | Registra un contacto; responde `201` y el registro creado. |
-| `GET` | `/api/contactos` | Lista los contactos recibidos en la ejecución actual del servicio. |
-| `GET` | `/api/contactos/{id}` | Consulta un contacto por ID; responde `404` si no existe. |
+1. Abre `http://localhost:8081/h2-console` en tu navegador.
+2. Ingresa los siguientes parámetros y presiona **Connect**:
 
-Ejemplo de solicitud:
+| Campo | Valor |
+| :--- | :--- |
+| **JDBC URL** | `jdbc:h2:mem:donacionesdb` |
+| **User Name** | `sa` |
+| **Password** | *(dejar en blanco)* |
 
-```json
-{"id":"demo-1","nombre":"Ana Pérez","correo":"ana@example.cl","telefono":"+56912345678"}
-```
-
-El almacenamiento del backend es en memoria y se reinicia cuando el proceso se detiene; úsalo como demostración académica. Antes de producción, agregar persistencia (por ejemplo PostgreSQL), autenticación y autorización, HTTPS y políticas de privacidad y retención para datos personales.
-
-## API externa
-
-La aplicación consulta `https://date.nager.at/api/v3/PublicHolidays/{año}/CL`. Si la API falla o no hay conexión, la sección mantiene su contenido institucional y omite el dato del feriado.
-
-## Pruebas
-
-Pruebas unitarias Android:
-
-```powershell
-.\gradlew.bat :app:testDebugUnitTest
-```
-
-Pruebas del microservicio:
-
-```powershell
-cd backend
-mvn test
-```
-
-Las pruebas Android cubren validación de nombre, correo y teléfono. Las pruebas del backend verifican creación, listado y rechazo de correo inválido.
-
-## APK firmado de release
-
-No guardes la clave ni sus contraseñas en Git. Crea un keystore local y configura estas propiedades en `local.properties` (archivo ignorado por Git) o como variables de entorno:
-
-```properties
-ALBA_STORE_FILE=C:/ruta/segura/alba-release.jks
-ALBA_STORE_PASSWORD=tu-clave-del-keystore
-ALBA_KEY_ALIAS=alba
-ALBA_KEY_PASSWORD=tu-clave-de-firma
-```
-
-Con los cuatro valores configurados, genera el APK:
-
-```powershell
-.\gradlew.bat :app:assembleRelease
-```
-
-Salida: `app/build/outputs/apk/release/app-release.apk`. Conserva una copia segura del keystore y sus contraseñas: se requieren para publicar futuras actualizaciones con la misma identidad. Si se ejecuta `assembleRelease` sin configuración de firma, Gradle genera un APK release sin firmar.
-
-## Acceso y datos de demostración
-
-El inicio de sesión de trabajador continúa siendo local y acepta cualquier correo válido con una contraseña de seis caracteres o más. No es autenticación real; no usar con cuentas o datos sensibles hasta conectarlo a un flujo autenticado del backend.
-
-## Estructura
-
-```text
-app/       Aplicación Android
-backend/   Microservicio Spring Boot de contactos
-```
+3. Ejecuta la consulta para comprobar los registros sincronizados desde la aplicación:
+   ```sql
+   SELECT * FROM CONTACTOS;
+   ```

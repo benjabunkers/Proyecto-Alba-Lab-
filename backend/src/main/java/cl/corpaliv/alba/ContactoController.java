@@ -5,29 +5,36 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/contactos")
 public class ContactoController {
-    private final ConcurrentHashMap<String, Contacto> contactos = new ConcurrentHashMap<>();
+
+    private final ContactoRepository repository;
+
+    public ContactoController(ContactoRepository repository) {
+        this.repository = repository;
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Contacto crear(@Valid @RequestBody Contacto contacto) {
-        String id = contacto.id() == null || contacto.id().isBlank() ? java.util.UUID.randomUUID().toString() : contacto.id();
-        Contacto guardado = new Contacto(id, contacto.nombre(), contacto.correo(), contacto.telefono());
-        contactos.put(id, guardado);
-        return guardado;
+        String id = (contacto.getId() == null || contacto.getId().isBlank())
+                ? UUID.randomUUID().toString()
+                : contacto.getId();
+        Contacto guardado = new Contacto(id, contacto.getNombre(), contacto.getCorreo(), contacto.getTelefono());
+        return repository.save(guardado);
     }
 
     @GetMapping
-    public List<Contacto> listar() { return contactos.values().stream().toList(); }
+    public List<Contacto> listar() {
+        return repository.findAll();
+    }
 
     @GetMapping("/{id}")
     public Contacto obtener(@PathVariable String id) {
-        Contacto contacto = contactos.get(id);
-        if (contacto == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Contacto no encontrado");
-        return contacto;
+        return repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Contacto no encontrado"));
     }
 }

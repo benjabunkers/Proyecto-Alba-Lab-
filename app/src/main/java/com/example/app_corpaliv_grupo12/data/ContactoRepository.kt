@@ -1,20 +1,18 @@
 package com.example.app_corpaliv_grupo12.data
 
 import android.util.Log
-import com.example.app_corpaliv_grupo12.model.ContactoDonador
+import com.example.app_corpaliv_grupo12.data.remote.AlbaApiService
+import com.example.app_corpaliv_grupo12.data.remote.ContactoDto
+import com.example.app_corpaliv_grupo12.data.remote.RetrofitClient
 import com.example.app_corpaliv_grupo12.domain.ContactRegistrationGateway
-import kotlinx.coroutines.Dispatchers
+import com.example.app_corpaliv_grupo12.model.ContactoDonador
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.UUID
 
-/** Coordina persistencia local y sincronización remota de contactos. */
+/** Coordina persistencia local (Room) y sincronización remota (Retrofit). */
 class ContactoRepository(
     private val contactoDao: ContactoDonadorDao,
-    private val apiBaseUrl: String = "http://10.0.2.2:8081/api"
+    private val api: AlbaApiService = RetrofitClient.albaApi
 ) : ContactRegistrationGateway {
     val contactos: Flow<List<ContactoDonador>> = contactoDao.observarContactos()
 
@@ -29,28 +27,18 @@ class ContactoRepository(
         )
         contactoDao.insertar(contacto)
 
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                val connection = URL("$apiBaseUrl/contactos").openConnection() as HttpURLConnection
-                try {
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = 5_000
-                    connection.readTimeout = 5_000
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    val json = JSONObject()
-                        .put("id", contacto.id)
-                        .put("nombre", nombre)
-                        .put("correo", correo)
-                        .put("telefono", telefono)
-                    connection.outputStream.use { it.write(json.toString().toByteArray(Charsets.UTF_8)) }
-                    connection.responseCode in 200..299
-                } finally {
-                    connection.disconnect()
-                }
-            }.onFailure { Log.e("AlbaApi", "No se pudo enviar el contacto a $apiBaseUrl/contactos", it) }
-                .getOrDefault(false)
-        }
+        return runCatching {
+            val dto = ContactoDto(
+                id = contacto.id,
+                nombre = nombre,
+                correo = correo,
+                telefono = telefono
+            )
+            val response = api.crearContacto(dto)
+            response.isSuccessful
+        }.onFailure {
+            Log.e("AlbaApi", "No se pudo enviar el contacto al microservicio", it)
+        }.getOrDefault(false)
     }
 
     suspend fun actualizar(contacto: ContactoDonador) = contactoDao.actualizar(contacto)
